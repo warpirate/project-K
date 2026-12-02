@@ -43,6 +43,7 @@ export type Database = {
         Row: {
           deleted_at: string | null
           active: boolean
+          hidden: boolean
           branch_id: string
           created_at: string
           id: string
@@ -52,6 +53,7 @@ export type Database = {
         }
         Insert: {
           deleted_at?: string | null
+          hidden?: boolean
           active?: boolean
           branch_id: string
           created_at?: string
@@ -62,6 +64,7 @@ export type Database = {
         }
         Update: {
           deleted_at?: string | null
+          hidden?: boolean
           active?: boolean
           branch_id?: string
           created_at?: string

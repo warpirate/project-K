@@ -4,6 +4,7 @@ import { getAppContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { loadBalances, TYPE_LABEL } from "@/lib/balances";
 import { formatINR } from "@/lib/money";
+import { todayIST } from "@/lib/periods";
 import { Card, cx } from "@/components/ui";
 import { IconTile } from "@/components/icons";
 import { MoneyForms } from "./money-forms";
@@ -15,10 +16,12 @@ export default async function MoneyPage() {
 
   // Owner can move money to any branch, so load everything they can see.
   const supabase = await createClient();
-  const [all, { data: dues }] = await Promise.all([
+  const [all, { data: dues }, { data: flags }] = await Promise.all([
     loadBalances(ctx.isOwner ? undefined : ctx.branchId),
     supabase.from("customer_dues").select("due").neq("due", 0).limit(5000),
+    supabase.from("accounts").select("id, hidden").eq("branch_id", ctx.branchId).eq("hidden", true),
   ]);
+  const hiddenIds = new Set((flags ?? []).map((f) => f.id));
   const here = all.filter((a) => a.branch_id === ctx.branchId);
   const total = here.reduce((s, a) => s + a.balance, 0);
   const branchName = (id: string) => ctx.branches.find((b) => b.id === id)?.name ?? "";
@@ -36,7 +39,11 @@ export default async function MoneyPage() {
           <h1 className="font-display text-2xl">Money now</h1>
           <span className="text-sm text-ink-soft">{branchName(ctx.branchId)}</span>
         </div>
-        <AccountList rows={here.map((a) => ({ account_id: a.account_id, name: a.name, type: a.type, typeLabel: TYPE_LABEL[a.type], balance: a.balance }))} />
+        <AccountList
+          isOwner={ctx.isOwner}
+          today={todayIST()}
+          rows={here.map((a) => ({ account_id: a.account_id, name: a.name, type: a.type, typeLabel: TYPE_LABEL[a.type], balance: a.balance, hidden: hiddenIds.has(a.account_id) }))}
+        />
         <div className="mt-2 flex items-center justify-between border-t-2 border-ink pt-3">
           <span className="font-medium">Money in hand</span>
           <span className="money text-xl font-semibold">{formatINR(total)}</span>

@@ -21,3 +21,21 @@ export function formatINR(paise: number): string {
   const sign = paise < 0 ? "-" : "";
   return `${sign}₹${fmt.format(Math.abs(paise) / 100)}`;
 }
+
+/** Most money first. */
+export const byMoney = <T extends { balance: number }>(list: T[]): T[] => [...list].sort((a, b) => b.balance - a.balance);
+
+/**
+ * Account that can pay `paise`: the current one if it has enough, else cash if it has enough,
+ * else the one with the most money that has enough. Null when no single account has that much.
+ */
+export function pickAccount<T extends { account_id: string; type: string; balance: number }>(
+  list: T[],
+  paise: number,
+  current: string,
+  skip?: string,
+): string | null {
+  const ok = list.filter((a) => a.account_id !== skip && a.balance >= paise);
+  if (ok.some((a) => a.account_id === current)) return current;
+  return (ok.find((a) => a.type === "cash") ?? byMoney(ok)[0])?.account_id ?? null;
+}

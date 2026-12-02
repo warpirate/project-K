@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowLeftRight, Receipt, Scale } from "lucide-react";
 import { Banner, Button, Card, Field, Input, Select, Tabs } from "@/components/ui";
-import { formatINR, rupeesToPaise, withBalance } from "@/lib/money";
+import { byMoney, formatINR, pickAccount, rupeesToPaise, shortINR, withBalance } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
 import { useSubmit } from "@/lib/use-submit";
 
@@ -38,6 +38,38 @@ export function MoneyForms({ branchId, isOwner, here, all }: { branchId: string;
 }
 
 const cashFirst = (list: { account_id: string; type: string }[]) => list.find((a) => a.type === "cash")?.account_id ?? list[0]?.account_id ?? "";
+
+type Pickable = { account_id: string; name: string; type: string; balance: number };
+
+/** Typing an amount the picked account can't pay switches to one that can. */
+function amountChanged(value: string, list: Pickable[], from: string, setFrom: (id: string) => void, skip?: string) {
+  const paise = rupeesToPaise(value);
+  if (!paise) return;
+  const pick = pickAccount(list, paise, from, skip);
+  if (pick && pick !== from) setFrom(pick);
+}
+
+/** Says when the money isn't there: in this account, or in any single account. */
+function NotEnough({ amount, list, from, skip }: { amount: string; list: Pickable[]; from: string; skip?: string }) {
+  const paise = rupeesToPaise(amount);
+  const acct = list.find((a) => a.account_id === from);
+  if (!paise || !acct || acct.balance >= paise) return null;
+  const top = byMoney(list.filter((a) => a.account_id !== skip))[0];
+  return (
+    <p role="status" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-out">
+      {pickAccount(list, paise, from, skip) === null ? (
+        <>
+          <span className="font-semibold">No single account has {shortINR(paise)}.</span>
+          {top ? ` Most money is in ${top.name} (${shortINR(top.balance)}).` : ""} Saving will take {acct.name} below zero.
+        </>
+      ) : (
+        <>
+          {acct.name} has only {shortINR(acct.balance)}. Saving will take it below zero.
+        </>
+      )}
+    </p>
+  );
+}
 
 function ExpenseForm({ branchId, accounts }: { branchId: string; accounts: Omit<Acct, "branchName">[] }) {
   const { busy, error, done, run, setError } = useSubmit();
@@ -77,12 +109,22 @@ function ExpenseForm({ branchId, accounts }: { branchId: string; accounts: Omit<
     >
       <p className="text-sm text-ink-soft">Money spent by the shop: tea, paper, rent, current bill…</p>
       <Field label="Amount (₹)" htmlFor="exp-amount">
-        <Input id="exp-amount" inputMode="decimal" className="money min-h-13 text-2xl" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Input
+          id="exp-amount"
+          inputMode="decimal"
+          className="money min-h-13 text-2xl"
+          placeholder="0"
+          value={amount}
+          onChange={(e) => {
+            setAmount(e.target.value);
+            amountChanged(e.target.value, accounts, from, setFrom);
+          }}
+        />
       </Field>
       {accounts.length > 1 ? (
         <Field label="Paid from" htmlFor="exp-from">
           <Select id="exp-from" value={from} onChange={(e) => setFrom(e.target.value)}>
-            {accounts.map((a) => (
+            {byMoney(accounts).map((a) => (
               <option key={a.account_id} value={a.account_id}>
                 {withBalance(a.name, a.balance)}
               </option>
@@ -90,6 +132,7 @@ function ExpenseForm({ branchId, accounts }: { branchId: string; accounts: Omit<
           </Select>
         </Field>
       ) : null}
+      <NotEnough amount={amount} list={accounts} from={from} />
       <Field label="What for? (optional)" htmlFor="exp-note">
         <Input id="exp-note" placeholder="e.g. tea, A4 paper" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
@@ -169,7 +212,7 @@ function MoveForm({ branchId, isOwner, all }: { branchId: string; isOwner: boole
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Take from" htmlFor="mv-from">
           <Select id="mv-from" value={from} onChange={(e) => setFrom(e.target.value)}>
-            {options(here)}
+            {options(byMoney(here))}
           </Select>
         </Field>
         <Field label="Put into" htmlFor="mv-to">
@@ -179,8 +222,19 @@ function MoveForm({ branchId, isOwner, all }: { branchId: string; isOwner: boole
         </Field>
       </div>
       <Field label="Amount (₹)" htmlFor="mv-amount">
-        <Input id="mv-amount" inputMode="decimal" className="money min-h-13 text-2xl" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Input
+          id="mv-amount"
+          inputMode="decimal"
+          className="money min-h-13 text-2xl"
+          placeholder="0"
+          value={amount}
+          onChange={(e) => {
+            setAmount(e.target.value);
+            amountChanged(e.target.value, here, from, setFrom, to);
+          }}
+        />
       </Field>
+      <NotEnough amount={amount} list={here} from={from} skip={to} />
       <Field label="Note (optional)" htmlFor="mv-note">
         <Input id="mv-note" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
