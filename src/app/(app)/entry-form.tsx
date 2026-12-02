@@ -316,7 +316,15 @@ export function EntryForm({
             </Button>
           </div>
         ) : (
-          <ServicePicker services={services} onPick={pick} onCreate={setCreating} inputRef={pickerRef} placeholder={searchHint} />
+          <ServicePicker
+            services={services}
+            onPick={pick}
+            onCreate={setCreating}
+            inputRef={pickerRef}
+            placeholder={searchHint}
+            canEdit={isOwner}
+            onTilesSaved={(changes) => setServices((list) => list.map((x) => (x.id in changes ? { ...x, on_home: changes[x.id] } : x)))}
+          />
         )}
 
         {service && copy && uses ? (

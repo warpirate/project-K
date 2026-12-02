@@ -11,6 +11,8 @@ export interface ServiceOption {
   portal_cost_rule: Rule | null;
   /** Usual price in paise, filled in when picked. */
   price: number | null;
+  /** False when the owner hid its tile from the New entry grid (search still finds it). */
+  on_home?: boolean;
 }
 
 export interface AccountOption {

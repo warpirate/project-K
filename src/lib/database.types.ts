@@ -351,6 +351,7 @@ export type Database = {
           name: string
           portal_cost_rule: Json | null
           price: number | null
+          on_home: boolean
           reviewed: boolean
           shop_id: string
         }
@@ -368,6 +369,7 @@ export type Database = {
           name: string
           portal_cost_rule?: Json | null
           price?: number | null
+          on_home?: boolean
           reviewed?: boolean
           shop_id: string
         }
@@ -385,6 +387,7 @@ export type Database = {
           name?: string
           portal_cost_rule?: Json | null
           price?: number | null
+          on_home?: boolean
           reviewed?: boolean
           shop_id?: string
         }

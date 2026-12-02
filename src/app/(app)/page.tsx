@@ -58,7 +58,7 @@ export default async function HomePage() {
   const supabase = await createClient();
 
   const [services, accounts, balances, customers, txns] = await Promise.all([
-    supabase.from("services").select("id, name, flow, category, aliases, fee_rule, commission_rule, portal_cost_rule, price").eq("active", true).order("name"),
+    supabase.from("services").select("id, name, flow, category, aliases, fee_rule, commission_rule, portal_cost_rule, price, on_home").eq("active", true).order("name"),
     supabase.from("accounts").select("id, name, type").eq("branch_id", ctx.branchId).eq("active", true).order("created_at"),
     supabase.from("account_balances").select("account_id, balance").eq("branch_id", ctx.branchId),
     supabase.from("customers").select("id, name, phone").order("name").limit(2000),
